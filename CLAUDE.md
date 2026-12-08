@@ -62,9 +62,12 @@ programs outside Vercel report it:
   started six scheduled runs, and
   [others report missing or sparse scheduled runs too](https://github.com/orgs/community/discussions/206019).
   Max doesn't read GitHub's email for this repo, so the watcher also sends each
-  new issue through `say` to Telegram, once, including one that opened and
-  closed while the watcher didn't run. If 1,000 or more did, it sends one alert
-  for them all.
+  new issue through `say` to Telegram, including one that opened and closed
+  while the watcher didn't run, or whose first alert failed. It sends one alert
+  per issue, except that an issue alerts again when it reopens, and can when it
+  closes while GitHub lists 1,000 or more labeled closed issues past the newest
+  the watcher has alerted. In that case, whoever opened those issues, one alert
+  stands for the workflow's issues among them.
 
   The watcher also alerts when the monitor stops. It adds up the time between
   its checks, at most 5 minutes for each gap, since it last saw a new
