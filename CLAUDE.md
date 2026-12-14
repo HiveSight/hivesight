@@ -42,27 +42,75 @@ bun run data:release # build missing public/data/v1 files (needs numpy; delete a
 ## Monitoring
 
 Nothing on Vercel can report that the site stopped serving estimates, so two
-things outside it watch `/api/health`:
+programs outside Vercel report it:
 
-- `.github/workflows/health-monitor.yml` (`scripts/health-monitor.mjs`) runs
-  every 15 minutes, retries a failure twice, and keeps one open issue labeled
-  `health-alert` per problem. A later failure edits that issue, which notifies
-  nobody. The issue closes itself after an hour without a failure.
-  `database_size` turns to `warning` at 450 MB, above what the purge allows, and
-  opens its own issue; health stays 200 for it. It reads this project alone,
-  and Supabase's quota sums the organization.
-- GitHub's email for this repo goes unread, so `~/chief-of-staff/bin/hivesight-health-watch`
-  (launchd, every 5 minutes on Max's Mac) sends each new issue through `say` to
-  Telegram, once, including one that opened and closed while the Mac was off.
-  It also alerts when it sees no successful scheduled run for 6 hours, whether
-  GitHub or its own `gh` is the cause. `say` holds alerts for the next morning
-  card from 22:00 to 07:00 and once six have gone out that day, so Max may not
-  hear of an outage until then.
+- `.github/workflows/health-monitor.yml` (`scripts/health-monitor.mjs`) reads
+  `/api/health`, retries a failure twice, and keeps one open issue for each
+  kind of problem (an outage, the database size or a drill), with the label
+  `health-alert`. It edits that issue on each later failure, and GitHub
+  notifies nobody of the edit. Once an hour has passed since the last failure,
+  the first run that finds the problem gone closes the issue; a run that can't
+  read the size leaves the database size issue as it is. From 450 MB, above
+  what the purge allows, `/api/health` reports `database_size` as `warning` but
+  still answers 200, and the workflow opens the database size issue. That check
+  reads this project alone, while Supabase counts the whole organization
+  against its quota.
+- `~/chief-of-staff/bin/hivesight-health-watch` (launchd, every 5 minutes on
+  Max's Mac) starts that workflow about every 15 minutes. It starts a run once
+  14 minutes have passed since the last start and every run that started in the
+  last hour, on any branch, has finished. We keep the cron line only as a
+  backup. In the six weeks after we merged the workflow on November 2, 2026,
+  GitHub started 124 scheduled runs, about one every 8 hours, and
+  [others report missing or sparse scheduled runs too](https://github.com/orgs/community/discussions/206019).
+  Max doesn't read GitHub's email for this repo, so the watcher also sends each
+  new issue through `say` to Telegram, including one that the workflow opened
+  and that closed while the watcher didn't run, or whose first alert failed. It
+  sends one alert per issue, except that it can alert again on an issue someone
+  reopens or whose label someone takes off and puts back. It can also alert
+  twice on an issue whose first alert failed, if GitHub then left it off a page
+  while more than 100 labeled issues were open: first saying the issue is over,
+  then with the issue's own alert. `say` drops an alert only when it sent or
+  held one under the same key in the last 6 hours. The watcher sends an alert
+  that says an issue is over under a key of its own, so `say` never drops the
+  issue's own alert because of it. The watcher can also alert again on an issue
+  the workflow or someone closes while GitHub lists 1,000 or more labeled closed
+  issues past the newest the watcher has alerted. In that case, whoever opened
+  those issues, it sends one alert for the workflow's issues among them. The
+  watcher can miss an issue that lacked the label when the watcher read the
+  issues, one that someone reopened between the watcher's reads of the open and
+  closed issues, or one that GitHub left off every page as the workflow or
+  someone opened or closed other issues.
+
+  The watcher also alerts when the monitor stops. It adds up the time between
+  its checks, at most 5 minutes for each gap, since it last saw a new successful
+  run on `main` and since its last clean read of the issues. Once either total
+  reaches 6 hours, it tries to raise the alarm each time it finds a fault, until
+  `say` takes the alarm. The watcher finds a fault when the newest run on `main`
+  ended in anything but success or has stayed unfinished for an hour, or when
+  GitHub never listed the last two runs the watcher started. A failed start or
+  `gh` call counts as a fault too, as do an answer from GitHub that the watcher
+  can't read in full and a crash while it relays the issues. For a night with
+  the Mac off the watcher adds 5 minutes, but it adds up to 5 minutes for each
+  short wake that macOS makes during sleep too. On a wake without a network it
+  finds a fault, so by about the 72nd such wake, it tries to raise the alarm at
+  each wake. `say` holds the watcher's alerts for the next morning card from
+  22:00 to 07:00 and once it has sent six alerts that day, even offline, so Max
+  may not hear of an outage until then. At other times `say` can't take an alert
+  offline, and on a wake with a network the watcher finds no fault unless the
+  monitor broke. So the watcher raises no alarm for an offline spell unless one
+  of those tries falls from 22:00 to 07:00 or after `say` has sent six alerts
+  that day.
+
+  launchd runs the watcher only while the Mac stays awake and during the short
+  wakes macOS makes while it sleeps. At other times only GitHub starts runs, on
+  its sparse schedule, and nothing tells Max about an outage. Nothing tells Max
+  if the watcher itself crashes either; launchd writes the error to its log.
 
 Test the whole path with
 `gh workflow run health-monitor.yml -R HiveSight/hivesight -f drill=true`, which
-reads the failing `scripts/health-drill.json`. It opens a `[drill]` issue that
-closes itself, and doesn't touch a real outage's issue.
+reads the failing `scripts/health-drill.json`. The run opens a `[drill]` issue
+and leaves a real outage's issue alone. The first regular run at least an hour
+after the drill's last failure closes the drill issue.
 
 ## Edge limits
 
