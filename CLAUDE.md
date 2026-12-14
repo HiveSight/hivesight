@@ -59,8 +59,8 @@ programs outside Vercel report it:
   Max's Mac) starts that workflow about every 15 minutes. It starts a run once
   14 minutes have passed since the last start and every run that started in the
   last hour, on any branch, has finished. We keep the cron line only as a
-  backup. In the 45 hours after we merged the workflow on November 2, 2026,
-  GitHub started six scheduled runs, and
+  backup. In the six weeks after we merged the workflow on November 2, 2026,
+  GitHub started 124 scheduled runs, about one every 8 hours, and
   [others report missing or sparse scheduled runs too](https://github.com/orgs/community/discussions/206019).
   Max doesn't read GitHub's email for this repo, so the watcher also sends each
   new issue through `say` to Telegram, including one that the workflow opened
