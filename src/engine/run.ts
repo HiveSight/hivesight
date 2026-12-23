@@ -2,6 +2,7 @@ import {
   headlineFromDistribution,
   subgroupBreakdowns,
   weightedDistribution,
+  withAudienceCoverage,
 } from "./aggregate";
 import { cellMatchesFilters } from "./bands";
 import { loadGeography, DATASET_VERSION } from "./data";
@@ -86,7 +87,7 @@ export async function runEstimate(
   });
   signal?.throwIfAborted();
 
-  const result: RunResult = {
+  const result = withAudienceCoverage({
     question: spec.question,
     format: spec.format,
     audience: spec.audience,
@@ -108,7 +109,7 @@ export async function runEstimate(
       completedAt: new Date().toISOString(),
     },
     benchmarkError: mode === "individual" ? individualBenchmarkFor(spec.model) : benchmarkErrorFor(spec.model),
-  };
+  });
 
   onProgress?.({
     stage: "complete",

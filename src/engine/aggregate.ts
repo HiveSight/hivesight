@@ -3,6 +3,8 @@ import type {
   CellEstimate,
   Distribution,
   ResponseFormat,
+  RunProvenance,
+  RunResult,
   SubgroupEstimate,
 } from "./types";
 import { optionIds, optionLabel } from "./types";
@@ -66,6 +68,27 @@ export function subgroupBreakdowns(
     }
   }
   return out;
+}
+
+/**
+ * The share of the audience that answered. Runs saved before it was recorded
+ * carry no elicitedShare; it is known (1) only when no cell failed.
+ */
+export function knownElicitedShare(p: RunProvenance): number | null {
+  return p.elicitedShare ?? (p.cellFailures ? null : 1);
+}
+
+/** Sets each subgroup's audienceCoverage on a population-cell run, new or saved. */
+export function withAudienceCoverage(result: RunResult): RunResult {
+  if (result.provenance.mode === "individual") return result;
+  const share = knownElicitedShare(result.provenance);
+  return {
+    ...result,
+    subgroups: result.subgroups.map((s) => ({
+      ...s,
+      audienceCoverage: share == null ? null : s.coverage * share,
+    })),
+  };
 }
 
 /** The single number a reader takes away, per format. */

@@ -144,7 +144,7 @@ describe("subgroup coverage", () => {
     const result = await run(3);
     const people: RunResult = {
       ...result,
-      subgroups: result.subgroups.map(({ audienceCoverage: _, ...s }) => ({ ...s, coverage: 1 })),
+      subgroups: result.subgroups.map((s) => ({ ...s, coverage: 1 })),
       provenance: {
         ...result.provenance,
         mode: "individual",
@@ -153,6 +153,7 @@ describe("subgroup coverage", () => {
         people: { eligible: 100, asked: 100, answered: 80, pool: "pps" },
       },
     };
+    for (const s of people.subgroups) delete s.audienceCoverage;
     expect(headings(people)).toEqual({ Age: "", Sex: "", Housing: "" });
     expect(await download(people)).toEqual(people);
   });
