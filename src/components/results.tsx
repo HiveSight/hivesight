@@ -8,6 +8,7 @@ import {
   IconDownload,
   IconLink,
 } from "@tabler/icons-react";
+import { knownElicitedShare, withAudienceCoverage } from "@/engine/aggregate";
 import type { RunResult, SubgroupEstimate } from "@/engine/types";
 import { optionIds, optionLabel } from "@/engine/types";
 import { allocatePercents } from "@/lib/percents";
@@ -61,14 +62,16 @@ function SubgroupSection({
         const rows = subgroups
           .filter((s) => s.dimension === dim)
           .sort((a, b) => b.weightShare - a.weightShare);
-        const coverage = rows[0]?.coverage ?? 1;
+        const { audienceCoverage = rows[0].coverage } = rows[0];
         return (
           <div key={dim}>
             <p className="eyebrow mb-2">
               {dim}
-              {coverage < 0.995 && (
+              {(audienceCoverage == null || audienceCoverage < 0.995) && (
                 <span className="ml-2 normal-case tracking-normal">
-                  covers {pct(coverage)} of audience
+                  {audienceCoverage == null
+                    ? "share of audience covered not recorded"
+                    : `covers ${pct(audienceCoverage)} of audience`}
                 </span>
               )}
             </p>
@@ -122,7 +125,7 @@ function audienceFilters(filters: RunResult["audience"]["filters"]): string | nu
 }
 
 export function Results({
-  result,
+  result: run,
   runId,
   showQuestion = true,
 }: {
@@ -131,6 +134,8 @@ export function Results({
   /** The shared-run page shows the question as its heading already. */
   showQuestion?: boolean;
 }) {
+  // Both the labels and the JSON download read this, so they agree.
+  const result = withAudienceCoverage(run);
   const [showProvenance, setShowProvenance] = useState(false);
   const headlineLabel =
     result.format.kind === "likert5"
@@ -151,9 +156,7 @@ export function Results({
 
   const p = result.provenance;
   const people = p.mode === "individual" ? p.people : undefined;
-  // Runs saved before coverage was recorded carry no elicitedShare; it is
-  // known only when no cell failed.
-  const elicitedShare = p.elicitedShare ?? (p.cellFailures ? null : 1);
+  const elicitedShare = knownElicitedShare(p);
   // The headline uses the chart's allocation, so it matches the legend.
   const counts = allocatePercents(result.topline, result.format);
   const ids = optionIds(result.format);

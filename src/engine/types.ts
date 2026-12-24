@@ -93,8 +93,14 @@ export interface SubgroupEstimate {
   label: string;
   weightShare: number;
   dist: Distribution;
-  /** Share of this subgroup's weight carried by cells that encode the dimension. */
+  /** Share of the weight that answered carried by cells that encode the dimension. */
   coverage: number;
+  /**
+   * Share of the whole audience behind this dimension's breakdown: coverage
+   * times elicitedShare. Null when a saved run didn't record elicitedShare.
+   * Absent on simulated-people runs.
+   */
+  audienceCoverage?: number | null;
 }
 
 export interface Verbatim {
